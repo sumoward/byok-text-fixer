@@ -1,0 +1,25 @@
+{
+  "name": "byok-text-fixer",
+  "version": "0.1.0",
+  "description": "Manifest V3 Chrome extension: one hotkey fixes typos and punctuation in-place in any text field using your own API key or local Ollama.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "node e2e/run.mjs",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.2.0",
+    "playwright-core": "1.66",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
