@@ -8,14 +8,26 @@ const QUOTE_PAIRS: Array<[string, string]> = [
   ['\u2018', '\u2019'],
 ];
 
-function stripThinking(s: string): string {
+const THINK_TAG = /<\/?(think|thinking|reasoning)>/i;
+const TEXT_TAG = /<\/?text>/i;
+
+function stripThinking(s: string, original: string): string {
+  // Literal tags in the user's own text must survive.
+  if (THINK_TAG.test(original)) return s;
   let out = s.replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, '');
   // Unterminated reasoning block at the start: nothing usable after it.
   out = out.replace(/^\s*<(think|thinking|reasoning)>[\s\S]*$/i, '');
   return out;
 }
 
-function stripTextTags(s: string): string {
+function stripTextTags(s: string, original: string): string {
+  if (TEXT_TAG.test(original)) {
+    // Only remove an outer wrapper the original did not have.
+    const t = s.trim();
+    const o = original.trim();
+    const wrapped = (x: string) => /^<text>/i.test(x) && /<\/text>$/i.test(x);
+    return wrapped(t) && !wrapped(o) ? t.replace(/^<text>\s?/i, '').replace(/\s?<\/text>$/i, '') : s;
+  }
   const m = s.match(/<text>\s?([\s\S]*?)\s?<\/text>/i);
   if (m) return m[1];
   return s.replace(/^\s*<text>\s?/i, '').replace(/\s?<\/text>\s*$/i, '');
@@ -46,8 +58,8 @@ function stripQuotes(s: string, original: string): string {
 export function cleanModelOutput(raw: string, original: string): string {
   let s = raw;
   if (!original.includes('\r')) s = s.replace(/\r\n?/g, '\n');
-  s = stripThinking(s);
-  s = stripTextTags(s);
+  s = stripThinking(s, original);
+  s = stripTextTags(s, original);
   s = stripFence(s, original);
   if (!PREAMBLE.test(original)) s = s.replace(PREAMBLE, '');
   s = stripQuotes(s, original);

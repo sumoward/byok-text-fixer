@@ -21,6 +21,16 @@ describe('cleanModelOutput', () => {
     expect(() => cleanModelOutput('<think>unfinished reasoning', 'teh fox')).toThrow(/empty/);
   });
 
+  it('keeps literal <text> and reasoning tags that are part of the original', () => {
+    const draft = 'Use <text>hello</text> in teh template';
+    expect(cleanModelOutput('Use <text>hello</text> in the template', draft)).toBe('Use <text>hello</text> in the template');
+    expect(cleanModelOutput('<text>\nUse <text>hello</text> in the template\n</text>', draft)).toBe(
+      'Use <text>hello</text> in the template',
+    );
+    const thinky = 'Wrap it in <think>notes</think> pls';
+    expect(cleanModelOutput(thinky, thinky)).toBe(thinky);
+  });
+
   it('strips code fences unless the original was fenced', () => {
     expect(cleanModelOutput('```\nThe fox.\n```', 'teh fox')).toBe('The fox.');
     expect(cleanModelOutput('```text\nLine one.\nLine two.\n```', 'line one\nline two')).toBe('Line one.\nLine two.');
