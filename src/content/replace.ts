@@ -23,6 +23,17 @@ export function readSpan(target: EditTarget, start: number, end: number): string
 }
 
 /**
+ * The selection as seen from inside `root`'s tree. Chrome's document selection
+ * retargets ranges inside shadow roots to the host, so prefer the shadow
+ * root's own (non-standard) getSelection().
+ */
+export function selectionFor(root: Node, doc: Document): Selection | null {
+  const tree = root.getRootNode() as Node & { getSelection?: () => Selection | null };
+  if (tree !== doc && typeof tree.getSelection === 'function') return tree.getSelection();
+  return doc.getSelection();
+}
+
+/**
  * Chooses what to fix: the selection if there is one, otherwise the whole
  * field, or (for large rich-text editors) the paragraph containing the caret.
  */
@@ -45,7 +56,7 @@ export function getFixSpan(target: EditTarget, maxChars: number): FixSpan | { er
   const { root, doc } = target;
   const map = buildTextMap(root);
   const full = normalizeSpaces(map.text);
-  const sel = doc.getSelection();
+  const sel = selectionFor(root, doc);
   if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
     const range = sel.getRangeAt(0);
     if (root.contains(range.startContainer) && root.contains(range.endContainer)) {
@@ -125,7 +136,7 @@ function manualRichReplace(range: Range, text: string, doc: Document, root: HTML
 function replaceInRich(root: HTMLElement, doc: Document, start: number, end: number, text: string) {
   const map = buildTextMap(root);
   const range = rangeForOffsets(map, start, end);
-  const sel = doc.getSelection();
+  const sel = selectionFor(root, doc);
   const before = map.text;
   if (sel) {
     sel.removeAllRanges();
@@ -158,7 +169,7 @@ export function applyEdit(target: EditTarget, start: number, oldText: string, ne
 }
 
 function placeCaret(target: Extract<EditTarget, { kind: 'rich' }>, offset: number) {
-  const sel = target.doc.getSelection();
+  const sel = selectionFor(target.root, target.doc);
   if (!sel) return;
   const range = rangeForOffsets(buildTextMap(target.root), offset, offset);
   sel.removeAllRanges();

@@ -43,6 +43,21 @@ describe('getFixSpan (contenteditable)', () => {
     expect(getFixSpan(t, 1000)).toEqual({ start: 6, end: 11, text: 'wrold', selection: true });
   });
 
+  it('reads the selection from the shadow root for editors in shadow DOM', () => {
+    document.body.innerHTML = '<div id="host"></div>';
+    const shadow = document.getElementById('host')!.attachShadow({ mode: 'open' });
+    shadow.innerHTML = '<div contenteditable="true">keep this. teh fox. keep that.</div>';
+    const root = shadow.querySelector('div') as HTMLElement;
+    const text = root.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 11);
+    range.setEnd(text, 19);
+    const shadowSel = { rangeCount: 1, isCollapsed: false, getRangeAt: () => range, anchorNode: text } as unknown as Selection;
+    (shadow as unknown as { getSelection: () => Selection }).getSelection = () => shadowSel;
+    const t: EditTarget = { kind: 'rich', root, doc: document };
+    expect(getFixSpan(t, 1000)).toEqual({ start: 11, end: 19, text: 'teh fox.', selection: true });
+  });
+
   it('normalizes non-breaking spaces', () => {
     const t = focus('<div id="f" contenteditable="true">a&nbsp;&nbsp;b</div>');
     expect(getFixSpan(t, 1000)).toMatchObject({ text: 'a  b' });
