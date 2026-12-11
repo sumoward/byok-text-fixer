@@ -68,6 +68,20 @@ describe('FixController', () => {
     expect(toast()).toMatchObject({ tone: 'error', text: expect.stringMatching(/length limit/) });
   });
 
+  it('keeps inline images and can still undo a partially applied fix', async () => {
+    const c = setup('<div id="f" contenteditable="true">teh  <img src="x.png">  fox</div>', async () => ({
+      ok: true,
+      text: 'the fox',
+    }));
+    await c.run('fix', 1000);
+    const ed = document.getElementById('f')!;
+    expect(ed.textContent).toBe('the    fox');
+    expect(ed.querySelector('img')).not.toBeNull();
+    toast()!.click('Undo');
+    expect(ed.textContent).toBe('teh    fox');
+    expect(ed.querySelector('img')).not.toBeNull();
+  });
+
   it('reports provider errors without touching the field', async () => {
     const c = setup('<textarea id="f">teh</textarea>', async () => ({ ok: false, error: 'Authentication failed (401)' }));
     await c.run('fix', 1000);

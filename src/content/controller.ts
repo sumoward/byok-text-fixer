@@ -86,7 +86,10 @@ export class FixController {
     }
 
     const applied = applyEdit(target, span.start, span.text, fixed);
-    this.last = { target, start: span.start, original: span.text, fixed };
+    const after = readText(target);
+    // When some edits were skipped or adjusted, remember what is really there so Undo still works.
+    const actual = applied ? fixed : after.slice(span.start, span.end + after.length - fieldLength);
+    this.last = { target, start: span.start, original: span.text, fixed: actual };
     const changes = countChanges(span.text, fixed);
     showToast(
       {

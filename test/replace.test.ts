@@ -110,6 +110,18 @@ describe('applyEdit (inputs)', () => {
   });
 });
 
+describe('applyEdit (contenteditable, atomic content)', () => {
+  beforeEach(() => installExecCommand());
+
+  it('skips hunks that would delete inline images but applies the rest', () => {
+    const t = focus('<div id="f" contenteditable="true">teh  <img src="x.png">  fox</div>');
+    const ok = applyEdit(t, 0, readText(t), 'the fox');
+    expect(ok).toBe(false);
+    expect(document.querySelector('#f img')).not.toBeNull();
+    expect(readText(t)).toBe('the    fox');
+  });
+});
+
 describe('applyEdit (contenteditable)', () => {
   beforeEach(() => installExecCommand());
 

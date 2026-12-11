@@ -1,4 +1,4 @@
-import { diffHunks, minimalSpan } from '../shared/diff';
+import { diffHunks, minimalSpan, tokenize } from '../shared/diff';
 import type { EditTarget } from './target';
 import { buildTextMap, isBlock, pointToOffset, rangeForOffsets } from './textmap';
 
@@ -133,9 +133,14 @@ function manualRichReplace(range: Range, text: string, doc: Document, root: HTML
   root.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText', data: text }));
 }
 
-function replaceInRich(root: HTMLElement, doc: Document, start: number, end: number, text: string) {
+/** Content with no text in the text map; a hunk spanning it would silently delete it. */
+const ATOMIC = 'img,picture,video,audio,iframe,canvas,svg,object,embed,input,textarea,select,button,hr';
+
+/** Returns false (and changes nothing) if the range would delete atomic content. */
+function replaceInRich(root: HTMLElement, doc: Document, start: number, end: number, text: string): boolean {
   const map = buildTextMap(root);
   const range = rangeForOffsets(map, start, end);
+  if (!range.collapsed && range.cloneContents().querySelector(ATOMIC)) return false;
   const sel = selectionFor(root, doc);
   const before = map.text;
   if (sel) {
@@ -144,6 +149,24 @@ function replaceInRich(root: HTMLElement, doc: Document, start: number, end: num
   }
   const ok = sel ? execCommand(doc, text) : false;
   if (!ok || buildTextMap(root).text === before) manualRichReplace(range, text, doc, root);
+  return true;
+}
+
+/** Applies one hunk; if it spans atomic content, retries token by token so the rest still lands. */
+function applyRichHunk(root: HTMLElement, doc: Document, start: number, oldText: string, newText: string) {
+  if (replaceInRich(root, doc, start, start + oldText.length, newText)) return;
+  const a = tokenize(oldText);
+  const b = tokenize(newText);
+  if (a.length < 2 || a.length !== b.length) return;
+  const offsets: number[] = [];
+  let pos = start;
+  for (const tok of a) {
+    offsets.push(pos);
+    pos += tok.length;
+  }
+  for (let i = a.length - 1; i >= 0; i--) {
+    if (a[i] !== b[i]) replaceInRich(root, doc, offsets[i], offsets[i] + a[i].length, b[i]);
+  }
 }
 
 /**
@@ -161,7 +184,7 @@ export function applyEdit(target: EditTarget, start: number, oldText: string, ne
     const hunks = diffHunks(oldText, newText);
     for (let i = hunks.length - 1; i >= 0; i--) {
       const h = hunks[i];
-      replaceInRich(target.root, target.doc, start + h.start, start + h.end, h.text);
+      applyRichHunk(target.root, target.doc, start + h.start, oldText.slice(h.start, h.end), h.text);
     }
     placeCaret(target, start + newText.length);
   }
