@@ -1,0 +1,159 @@
+import { diffHunks, minimalSpan } from '../shared/diff';
+import type { EditTarget } from './target';
+import { buildTextMap, isBlock, pointToOffset, rangeForOffsets } from './textmap';
+
+export interface FixSpan {
+  start: number;
+  end: number;
+  text: string;
+  selection: boolean;
+}
+
+/** Non-breaking spaces are what editors use for runs of spaces; treat them as spaces. */
+export function normalizeSpaces(text: string): string {
+  return text.replace(/\u00a0/g, ' ');
+}
+
+export function readText(target: EditTarget): string {
+  return target.kind === 'input' ? target.el.value : normalizeSpaces(buildTextMap(target.root).text);
+}
+
+export function readSpan(target: EditTarget, start: number, end: number): string {
+  return readText(target).slice(start, end);
+}
+
+/**
+ * Chooses what to fix: the selection if there is one, otherwise the whole
+ * field, or (for large rich-text editors) the paragraph containing the caret.
+ */
+export function getFixSpan(target: EditTarget, maxChars: number): FixSpan | { error: string } {
+  if (target.kind === 'input') {
+    const { el } = target;
+    const value = el.value;
+    let start = 0;
+    let end = 0;
+    try {
+      start = el.selectionStart ?? 0;
+      end = el.selectionEnd ?? 0;
+    } catch {
+      // Some input types do not expose a selection.
+    }
+    if (start !== end) return checkLength({ start, end, text: value.slice(start, end), selection: true }, maxChars);
+    return checkLength({ start: 0, end: value.length, text: value, selection: false }, maxChars);
+  }
+
+  const { root, doc } = target;
+  const map = buildTextMap(root);
+  const full = normalizeSpaces(map.text);
+  const sel = doc.getSelection();
+  if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+    const range = sel.getRangeAt(0);
+    if (root.contains(range.startContainer) && root.contains(range.endContainer)) {
+      const start = pointToOffset(map, range.startContainer, range.startOffset);
+      const end = pointToOffset(map, range.endContainer, range.endOffset, 'end');
+      if (end > start) return checkLength({ start, end, text: full.slice(start, end), selection: true }, maxChars);
+    }
+  }
+  if (full.length <= maxChars) return { start: 0, end: full.length, text: full, selection: false };
+
+  const anchor = sel?.anchorNode;
+  if (anchor && root.contains(anchor)) {
+    let block: Node | null = anchor;
+    while (block && block !== root && !(block.nodeType === Node.ELEMENT_NODE && isBlock(block as Element))) {
+      block = block.parentNode;
+    }
+    if (block && block !== root) {
+      const start = pointToOffset(map, block, 0);
+      const end = pointToOffset(map, block, block.childNodes.length, 'end');
+      return checkLength({ start, end, text: full.slice(start, end), selection: false }, maxChars);
+    }
+  }
+  return { error: `This field has more than ${maxChars} characters; select the part you want to fix.` };
+}
+
+function checkLength(span: FixSpan, maxChars: number): FixSpan | { error: string } {
+  if (span.text.length > maxChars) {
+    return { error: `${span.selection ? 'Selection' : 'Text'} is longer than ${maxChars} characters; select a smaller part.` };
+  }
+  return span;
+}
+
+function execCommand(doc: Document, text: string): boolean {
+  try {
+    if (typeof doc.execCommand !== 'function') return false;
+    return text ? doc.execCommand('insertText', false, text) : doc.execCommand('delete', false);
+  } catch {
+    return false;
+  }
+}
+
+function replaceInInput(el: HTMLInputElement | HTMLTextAreaElement, doc: Document, start: number, end: number, text: string) {
+  const before = el.value;
+  el.focus();
+  el.setSelectionRange(start, end);
+  // insertText goes through the browser's editing pipeline: native undo + input events.
+  const ok = execCommand(doc, text);
+  if (!ok || el.value === before) {
+    el.setRangeText(text, start, end, 'end');
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText', data: text }));
+  }
+}
+
+function manualRichReplace(range: Range, text: string, doc: Document, root: HTMLElement) {
+  range.deleteContents();
+  if (text) {
+    const frag = doc.createDocumentFragment();
+    text.split('\n').forEach((line, i) => {
+      if (i > 0) frag.appendChild(doc.createElement('br'));
+      if (line) frag.appendChild(doc.createTextNode(line));
+    });
+    const last = frag.lastChild;
+    range.insertNode(frag);
+    if (last) range.setStartAfter(last);
+    range.collapse(true);
+  }
+  root.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText', data: text }));
+}
+
+function replaceInRich(root: HTMLElement, doc: Document, start: number, end: number, text: string) {
+  const map = buildTextMap(root);
+  const range = rangeForOffsets(map, start, end);
+  const sel = doc.getSelection();
+  const before = map.text;
+  if (sel) {
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+  const ok = sel ? execCommand(doc, text) : false;
+  if (!ok || buildTextMap(root).text === before) manualRichReplace(range, text, doc, root);
+}
+
+/**
+ * Replaces `oldText` at [start, end) with `newText` in place. Inputs get one
+ * minimal replacement (one undo step); rich editors get word-level hunks so
+ * formatting on untouched words survives. Returns true if the field ended up
+ * containing `newText` at `start`.
+ */
+export function applyEdit(target: EditTarget, start: number, oldText: string, newText: string): boolean {
+  if (target.kind === 'input') {
+    const span = minimalSpan(oldText, newText);
+    if (span) replaceInInput(target.el, target.doc, start + span.start, start + span.end, span.text);
+  } else {
+    target.root.focus({ preventScroll: true });
+    const hunks = diffHunks(oldText, newText);
+    for (let i = hunks.length - 1; i >= 0; i--) {
+      const h = hunks[i];
+      replaceInRich(target.root, target.doc, start + h.start, start + h.end, h.text);
+    }
+    placeCaret(target, start + newText.length);
+  }
+  return normalizeSpaces(readSpan(target, start, start + newText.length)) === normalizeSpaces(newText);
+}
+
+function placeCaret(target: Extract<EditTarget, { kind: 'rich' }>, offset: number) {
+  const sel = target.doc.getSelection();
+  if (!sel) return;
+  const range = rangeForOffsets(buildTextMap(target.root), offset, offset);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
