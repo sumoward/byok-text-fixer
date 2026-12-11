@@ -128,6 +128,19 @@ describe('parseCompletionResponse', () => {
     expect(parseCompletionResponse('ollama', { message: { role: 'assistant', content: 'ok' } })).toBe('ok');
   });
 
+  it('rejects responses truncated by the output limit', () => {
+    const cases: Array<[ProviderId, Record<string, unknown>]> = [
+      ['openai', { choices: [{ message: { content: 'The qu' }, finish_reason: 'length' }] }],
+      ['anthropic', { content: [{ type: 'text', text: 'The qu' }], stop_reason: 'max_tokens' }],
+      ['gemini', { candidates: [{ content: { parts: [{ text: 'The qu' }] }, finishReason: 'MAX_TOKENS' }] }],
+      ['ollama', { message: { content: 'The qu' }, done_reason: 'length' }],
+    ];
+    for (const [provider, data] of cases) {
+      expect(() => parseCompletionResponse(provider, data)).toThrow(/cut off/);
+    }
+    expect(parseCompletionResponse('openai', { choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] })).toBe('ok');
+  });
+
   it('throws on unexpected shapes', () => {
     expect(() => parseCompletionResponse('openai', { foo: 1 })).toThrow(ProviderError);
     expect(() => parseCompletionResponse('ollama', {})).toThrow(/Unexpected/);

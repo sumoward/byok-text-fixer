@@ -112,7 +112,26 @@ export function buildCompletionRequest(p: CompletionParams): HttpRequest {
 
 type Json = Record<string, any>;
 
+function finishReason(provider: ProviderId, data: Json): unknown {
+  switch (provider) {
+    case 'openai':
+    case 'openai-compatible':
+      return data?.choices?.[0]?.finish_reason;
+    case 'anthropic':
+      return data?.stop_reason;
+    case 'gemini':
+      return data?.candidates?.[0]?.finishReason;
+    case 'ollama':
+      return data?.done_reason;
+  }
+}
+
+const TRUNCATED = new Set(['length', 'max_tokens', 'MAX_TOKENS']);
+
 export function parseCompletionResponse(provider: ProviderId, data: Json): string {
+  if (TRUNCATED.has(finishReason(provider, data) as string)) {
+    throw new ProviderError('The response hit the model\'s output limit and was cut off; select a smaller part and try again.');
+  }
   let text: unknown;
   switch (provider) {
     case 'openai':
