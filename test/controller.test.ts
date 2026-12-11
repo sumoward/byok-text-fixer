@@ -68,7 +68,7 @@ describe('FixController', () => {
     expect(toast()).toMatchObject({ tone: 'error', text: expect.stringMatching(/length limit/) });
   });
 
-  it('keeps inline images and can still undo a partially applied fix', async () => {
+  it('keeps inline images and offers no text Undo when a fix is only partly applied', async () => {
     const c = setup('<div id="f" contenteditable="true">teh  <img src="x.png">  fox</div>', async () => ({
       ok: true,
       text: 'the fox',
@@ -77,23 +77,11 @@ describe('FixController', () => {
     const ed = document.getElementById('f')!;
     expect(ed.textContent).toBe('the    fox');
     expect(ed.querySelector('img')).not.toBeNull();
-    toast()!.click('Undo');
-    expect(ed.textContent).toBe('teh    fox');
-    expect(ed.querySelector('img')).not.toBeNull();
-  });
-
-  it('does not duplicate text on undo when an image blocks a deletion', async () => {
-    const c = setup('<div id="f" contenteditable="true">the fox <img src="x.png"> jumps</div>', async () => ({
-      ok: true,
-      text: 'the fox',
-    }));
-    await c.run('fix', 1000);
-    const ed = document.getElementById('f')!;
-    expect(ed.textContent).toBe('the fox  jumps');
     expect(toast()?.text).toMatch(/adjusted/);
-    toast()!.click('Undo');
-    expect(ed.textContent).toBe('the fox  jumps');
-    expect(ed.querySelector('img')).not.toBeNull();
+    const host = document.getElementById('byok-text-fixer-toast') as HTMLElement & { __shadow: ShadowRoot };
+    expect([...host.__shadow.querySelectorAll('button')].map((x) => x.textContent)).not.toContain('Undo');
+    expect(c.undo()).toBe(false);
+    expect(ed.textContent).toBe('the    fox');
   });
 
   it('reports provider errors without touching the field', async () => {

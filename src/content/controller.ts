@@ -86,16 +86,17 @@ export class FixController {
     }
 
     const applied = applyEdit(target, span.start, span.text, fixed);
-    const after = readText(target);
-    // When some edits were skipped or adjusted, remember what is really there so Undo still works.
-    const actual = applied ? fixed : after.slice(span.start, span.end + after.length - fieldLength);
-    this.last = { target, start: span.start, original: span.text, fixed: actual };
+    if (!applied) {
+      // The field no longer matches a known state, so a text-based Undo could corrupt it.
+      this.last = null;
+      showToast({ message: 'Fixed, but the editor adjusted the result. Review the text (Ctrl+Z reverts).', tone: 'success' }, this.doc);
+      return;
+    }
+    this.last = { target, start: span.start, original: span.text, fixed };
     const changes = countChanges(span.text, fixed);
     showToast(
       {
-        message: applied
-          ? `Fixed ${changes} ${changes === 1 ? 'change' : 'changes'}.`
-          : 'Fixed, but the editor adjusted the result. Review the text.',
+        message: `Fixed ${changes} ${changes === 1 ? 'change' : 'changes'}.`,
         tone: 'success',
         action: { label: 'Undo', onClick: () => this.undo() },
       },
