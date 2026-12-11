@@ -176,6 +176,8 @@ function applyRichHunk(root: HTMLElement, doc: Document, start: number, oldText:
  * containing `newText` at `start`.
  */
 export function applyEdit(target: EditTarget, start: number, oldText: string, newText: string): boolean {
+  const before = normalizeSpaces(readText(target));
+  const expected = before.slice(0, start) + normalizeSpaces(newText) + before.slice(start + oldText.length);
   if (target.kind === 'input') {
     const span = minimalSpan(oldText, newText);
     if (span) replaceInInput(target.el, target.doc, start + span.start, start + span.end, span.text);
@@ -188,7 +190,7 @@ export function applyEdit(target: EditTarget, start: number, oldText: string, ne
     }
     placeCaret(target, start + newText.length);
   }
-  return normalizeSpaces(readSpan(target, start, start + newText.length)) === normalizeSpaces(newText);
+  return normalizeSpaces(readText(target)) === expected;
 }
 
 function placeCaret(target: Extract<EditTarget, { kind: 'rich' }>, offset: number) {

@@ -82,6 +82,20 @@ describe('FixController', () => {
     expect(ed.querySelector('img')).not.toBeNull();
   });
 
+  it('does not duplicate text on undo when an image blocks a deletion', async () => {
+    const c = setup('<div id="f" contenteditable="true">the fox <img src="x.png"> jumps</div>', async () => ({
+      ok: true,
+      text: 'the fox',
+    }));
+    await c.run('fix', 1000);
+    const ed = document.getElementById('f')!;
+    expect(ed.textContent).toBe('the fox  jumps');
+    expect(toast()?.text).toMatch(/adjusted/);
+    toast()!.click('Undo');
+    expect(ed.textContent).toBe('the fox  jumps');
+    expect(ed.querySelector('img')).not.toBeNull();
+  });
+
   it('reports provider errors without touching the field', async () => {
     const c = setup('<textarea id="f">teh</textarea>', async () => ({ ok: false, error: 'Authentication failed (401)' }));
     await c.run('fix', 1000);
