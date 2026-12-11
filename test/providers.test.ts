@@ -170,6 +170,18 @@ describe('requestCompletion', () => {
     await expect(requestCompletion(params('openai'), fetchImpl, 20)).rejects.toThrow(/did not respond/);
   });
 
+  it('times out while the body is still streaming', async () => {
+    const fetchImpl = async (_url: string, init: RequestInit) => {
+      const body = new ReadableStream({
+        start(ctrl) {
+          init.signal!.addEventListener('abort', () => ctrl.error(new DOMException('aborted', 'AbortError')));
+        },
+      });
+      return new Response(body, { status: 200 });
+    };
+    await expect(requestCompletion(params('openai'), fetchImpl, 20)).rejects.toThrow(/did not respond/);
+  });
+
   it('rejects non-JSON success bodies', async () => {
     const fetchImpl = async () => new Response('<html>proxy</html>', { status: 200 });
     await expect(requestCompletion(params('openai-compatible'), fetchImpl)).rejects.toThrow(/non-JSON/);

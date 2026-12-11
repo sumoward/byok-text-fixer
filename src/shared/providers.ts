@@ -185,20 +185,29 @@ async function readBody(res: Response): Promise<unknown> {
 async function send(provider: ProviderId, req: HttpRequest, fetchImpl: FetchLike, timeoutMs: number): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timeoutError = () => new ProviderError(`The provider did not respond within ${Math.round(timeoutMs / 1000)}s.`);
   let res: Response;
+  let data: unknown;
   try {
-    res = await fetchImpl(req.url, { ...req.init, signal: controller.signal });
-  } catch (err) {
-    if (controller.signal.aborted) throw new ProviderError(`The provider did not respond within ${Math.round(timeoutMs / 1000)}s.`);
-    const hint =
-      provider === 'ollama'
-        ? ' Is Ollama running, and is OLLAMA_ORIGINS set to allow chrome-extension://* ?'
-        : ' Check the base URL and your network connection, then click Save in the options page to grant access.';
-    throw new ProviderError(`Could not reach ${new URL(req.url).host}.${hint}`);
+    try {
+      res = await fetchImpl(req.url, { ...req.init, signal: controller.signal });
+    } catch {
+      if (controller.signal.aborted) throw timeoutError();
+      const hint =
+        provider === 'ollama'
+          ? ' Is Ollama running, and is OLLAMA_ORIGINS set to allow chrome-extension://* ?'
+          : ' Check the base URL and your network connection, then click Save in the options page to grant access.';
+      throw new ProviderError(`Could not reach ${new URL(req.url).host}.${hint}`);
+    }
+    try {
+      data = await readBody(res);
+    } catch {
+      if (controller.signal.aborted) throw timeoutError();
+      throw new ProviderError('The connection to the provider was interrupted.');
+    }
   } finally {
     clearTimeout(timer);
   }
-  const data = await readBody(res);
   if (!res.ok) throw new ProviderError(describeHttpError(provider, res.status, data), res.status);
   return data;
 }
