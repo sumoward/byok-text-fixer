@@ -84,6 +84,19 @@ describe('FixController', () => {
     expect(ed.textContent).toBe('the    fox');
   });
 
+  it('reports an error instead of pointing to Ctrl+Z when every change is blocked', async () => {
+    const c = setup('<div id="f" contenteditable="true">the fox <img src="x.png"> jumps</div>', async () => ({
+      ok: true,
+      text: 'the fox jumps',
+    }));
+    await c.run('fix', 1000);
+    const ed = document.getElementById('f')!;
+    expect(ed.textContent).toBe('the fox  jumps');
+    expect(ed.querySelector('img')).not.toBeNull();
+    expect(toast()?.text).toMatch(/nothing was replaced/);
+    expect(c.undo()).toBe(false);
+  });
+
   it('reports provider errors without touching the field', async () => {
     const c = setup('<textarea id="f">teh</textarea>', async () => ({ ok: false, error: 'Authentication failed (401)' }));
     await c.run('fix', 1000);

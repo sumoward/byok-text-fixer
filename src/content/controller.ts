@@ -85,7 +85,13 @@ export class FixController {
       return;
     }
 
+    const beforeEdit = readText(target);
     const applied = applyEdit(target, span.start, span.text, fixed);
+    if (!applied && readText(target) === beforeEdit) {
+      this.last = null;
+      showToast({ message: 'The editor blocked these changes, so nothing was replaced.', tone: 'error' }, this.doc);
+      return;
+    }
     if (!applied) {
       // The field no longer matches a known state, so a text-based Undo could corrupt it.
       this.last = null;
