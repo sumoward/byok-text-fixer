@@ -1,2 +1,84 @@
-# byok-text-fixer
-MV3 Chrome extension: one hotkey fixes typos/punctuation in place in any text field via your own API key or local Ollama.
+# BYOK Text Fixer
+
+A Manifest V3 Chrome extension: press **Alt+Shift+F** in any text field to fix typos, spelling, grammar and punctuation **in place**, using **your own API key** (OpenAI, Anthropic, Gemini, any OpenAI-compatible endpoint) or a **local Ollama** model. No overlays, no underlines, nothing injected into pages until you press the hotkey.
+
+Inspired by the Omarchy plugin [Tidy](https://omarchyarchive.com/plugins/io-github-dries-robuxio-tidy/).
+
+## Features
+
+- **One hotkey, in place.** Works in `<input>`, `<textarea>` and `contenteditable` editors (Gmail, Slack web, GitHub comments, Notion, …), including fields in open shadow roots and same-origin iframes.
+- **Selection or whole field.** With a selection, only the selection is fixed. Without one, the whole field is fixed (or, in very large editors, the paragraph containing the caret).
+- **Undo.** Edits go through `document.execCommand('insertText')`, so the browser's native **Ctrl+Z** works. A toast also offers a one-click **Undo** that reverts the whole fix.
+- **Formatting-preserving.** Rich-text editors receive word-level edits only where the text changed, so bold, links and mentions on untouched words survive.
+- **Modes.** Fix only (default), Tighten, Polite, or a Custom prompt, plus optional extra instructions for every mode (e.g. "Use British spelling"). Pick the default in the popup or options; each mode also has its own bindable shortcut.
+- **BYOK, local-first.** Keys are stored in `chrome.storage.local` and sent only to the provider you configure, from the extension's service worker (never to the page).
+- **Minimal permissions.** Install-time permissions are `storage`, `activeTab` and `scripting`. The content script is injected only when you press the hotkey (or click **Fix focused field** in the popup). Provider hosts are requested as optional host permissions when you click **Save**.
+
+## Install (unpacked)
+
+```bash
+npm ci
+npm run build          # outputs dist/
+```
+
+1. Open `chrome://extensions` and enable **Developer mode**.
+2. Click **Load unpacked** and choose the `dist/` folder.
+3. The options page opens: pick a provider, paste your API key (not needed for Ollama), set a model, and click **Save** (Chrome asks for access to the provider's host). **Test connection** runs a sample fix.
+4. Focus any text field and press **Alt+Shift+F**. Change shortcuts at `chrome://extensions/shortcuts`.
+
+### Providers
+
+| Provider | Default base URL | Default model | Key |
+| --- | --- | --- | --- |
+| OpenAI | `https://api.openai.com/v1` | `gpt-4.1-mini` | required |
+| Anthropic | `https://api.anthropic.com` | `claude-haiku-4-5` | required |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta` | `gemini-2.5-flash` | required |
+| Ollama | `http://localhost:11434` | `llama3.2` | optional |
+| OpenAI-compatible | `http://localhost:1234/v1` | (set one) | optional |
+
+Use **Fetch models** in the options page to list available models. The OpenAI-compatible option works with LM Studio, llama.cpp server, vLLM, OpenRouter, Groq, Mistral and others.
+
+**Ollama:** Ollama rejects requests from browser extensions unless their origin is allowed. Start it with:
+
+```bash
+OLLAMA_ORIGINS="chrome-extension://*" ollama serve
+```
+
+(On macOS app installs: `launchctl setenv OLLAMA_ORIGINS "chrome-extension://*"` then restart Ollama.)
+
+## Development
+
+```bash
+npm run typecheck   # tsc --noEmit
+npm test            # vitest unit tests (jsdom)
+npm run build       # esbuild -> dist/
+npm run watch       # rebuild on change
+npm run e2e         # real-Chrome end-to-end test (see below)
+```
+
+Layout:
+
+- `src/shared/` – settings, prompts, provider clients (`providers.ts`), response cleanup (`parse.ts`), word diff (`diff.ts`).
+- `src/background/` – service worker: commands, on-demand injection, provider calls.
+- `src/content/` – focus/target detection, contenteditable text mapping, in-place replacement, undo, toast.
+- `src/options/`, `src/popup/` – UI.
+- `static/` – manifest, icons, CSS.
+
+### End-to-end test
+
+`e2e/run.mjs` loads `dist/` into a headed Chrome, points it at a mock OpenAI-compatible server, presses the real **Alt+Shift+F** with `xdotool`, and checks textarea/input/contenteditable fixes, selection mode, native Ctrl+Z, the toast Undo, formatting preservation and error toasts. It needs an X display, `xdotool`, and a Chrome that allows `--load-extension` (Chrome for Testing or Chromium; branded Chrome 137+ does not):
+
+```bash
+CHROME_PATH=/path/to/chrome-for-testing npm run e2e
+```
+
+## Notes and limits
+
+- Chrome does not allow extensions on `chrome://` pages, the Chrome Web Store, or the built-in PDF viewer; the toolbar badge shows `!` there.
+- Cross-origin iframes are not reached (they would need broad host permissions).
+- In rich-text editors native Ctrl+Z steps back one corrected word at a time; the toast **Undo** reverts the whole fix at once.
+- Text is limited to 8,000 characters per fix by default (configurable).
+
+## License
+
+MIT

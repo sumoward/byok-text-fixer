@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>BYOK Text Fixer</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="popup">
+  <h1>BYOK Text Fixer</h1>
+  <p class="muted"><kbd id="shortcut">Alt+Shift+F</kbd> fixes the focused field or selection.</p>
+  <label>Mode
+    <select id="mode"></select>
+  </label>
+  <p class="muted" id="provider"></p>
+  <div class="actions">
+    <button id="fix" class="primary">Fix focused field</button>
+    <button id="options">Options</button>
+  </div>
+  <p id="warning" class="error" hidden></p>
+  <script src="popup.js"></script>
+</body>
+</html>
