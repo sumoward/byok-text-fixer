@@ -54,6 +54,13 @@ describe('FixController', () => {
     expect(fix).toHaveBeenCalledWith('helo', 'polite');
   });
 
+  it('fixes inputs that contain non-breaking spaces', async () => {
+    const c = setup('<input id="f" value="teh\u00a0fox">', async () => ({ ok: true, text: 'the\u00a0fox' }));
+    await c.run('fix', 1000);
+    expect((document.getElementById('f') as HTMLInputElement).value).toBe('the\u00a0fox');
+    expect(toast()?.tone).toBe('success');
+  });
+
   it('reports provider errors without touching the field', async () => {
     const c = setup('<textarea id="f">teh</textarea>', async () => ({ ok: false, error: 'Authentication failed (401)' }));
     await c.run('fix', 1000);

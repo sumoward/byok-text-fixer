@@ -74,7 +74,7 @@ export class FixController {
     if (
       !isConnected(target) ||
       readText(target).length !== fieldLength ||
-      normalizeSpaces(readSpan(target, span.start, span.end)) !== span.text
+      normalizeSpaces(readSpan(target, span.start, span.end)) !== normalizeSpaces(span.text)
     ) {
       showToast({ message: 'The text changed while fixing, so nothing was replaced. Try again.', tone: 'error' }, this.doc);
       return;
