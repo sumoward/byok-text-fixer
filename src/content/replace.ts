@@ -71,6 +71,13 @@ export function getFixSpan(target: EditTarget, maxChars: number): FixSpan | { er
   return { error: `This field has more than ${maxChars} characters; select the part you want to fix.` };
 }
 
+/** True if writing `newText` over `oldText` would exceed an input's `maxlength`. */
+export function exceedsMaxLength(target: EditTarget, oldText: string, newText: string): boolean {
+  if (target.kind !== 'input') return false;
+  const max = target.el.maxLength;
+  return max >= 0 && target.el.value.length - oldText.length + newText.length > max;
+}
+
 function checkLength(span: FixSpan, maxChars: number): FixSpan | { error: string } {
   if (span.text.length > maxChars) {
     return { error: `${span.selection ? 'Selection' : 'Text'} is longer than ${maxChars} characters; select a smaller part.` };

@@ -61,6 +61,13 @@ describe('FixController', () => {
     expect(toast()?.tone).toBe('success');
   });
 
+  it('refuses fixes that would exceed the input maxlength', async () => {
+    const c = setup('<input id="f" maxlength="5" value="helo">', async () => ({ ok: true, text: 'Hello!' }));
+    await c.run('fix', 1000);
+    expect((document.getElementById('f') as HTMLInputElement).value).toBe('helo');
+    expect(toast()).toMatchObject({ tone: 'error', text: expect.stringMatching(/length limit/) });
+  });
+
   it('reports provider errors without touching the field', async () => {
     const c = setup('<textarea id="f">teh</textarea>', async () => ({ ok: false, error: 'Authentication failed (401)' }));
     await c.run('fix', 1000);
