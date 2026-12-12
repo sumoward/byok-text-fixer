@@ -1,5 +1,10 @@
 # BYOK Text Fixer
 
+[![CI](https://github.com/sumoward/byok-text-fixer/actions/workflows/ci.yml/badge.svg)](https://github.com/sumoward/byok-text-fixer/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-1f7a4c.svg)](LICENSE)
+[![Wiki](https://img.shields.io/badge/Docs-Wiki-2b6777.svg)](https://github.com/sumoward/byok-text-fixer/wiki)
+[![Learning Lab](https://img.shields.io/badge/Lab-sumoward.github.io-1f7a4c.svg)](https://sumoward.github.io)
+
 A Manifest V3 Chrome extension: press **Alt+Shift+F** in any text field to fix typos, spelling, grammar and punctuation **in place**, using **your own API key** (OpenAI, Anthropic, Gemini, any OpenAI-compatible endpoint) or a **local Ollama** model. No overlays, no underlines, nothing injected into pages until you press the hotkey.
 
 Inspired by the Omarchy plugin [Tidy](https://omarchyarchive.com/plugins/io-github-dries-robuxio-tidy/).
@@ -78,6 +83,13 @@ CHROME_PATH=/path/to/chrome-for-testing npm run e2e
 - Cross-origin iframes are not reached (they would need broad host permissions).
 - In rich-text editors native Ctrl+Z steps back one corrected word at a time; the toast **Undo** reverts the whole fix at once.
 - Text is limited to 8,000 characters per fix by default (configurable).
+
+## Documentation
+
+- **[GitHub Wiki](https://github.com/sumoward/byok-text-fixer/wiki)** — Setup, Ollama CORS guide, architecture, and FAQ
+- **[Architecture](docs/ARCHITECTURE.md)** — On-demand injection & multi-provider Mermaid flow diagram
+- **[Privacy Policy](PRIVACY.md)** — BYOK key isolation and minimal permissions summary
+- **[Changelog](CHANGELOG.md)** — Version history and documentation updates
 
 ## License
 
