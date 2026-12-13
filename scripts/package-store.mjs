@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdir, readFile, stat } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,6 +26,7 @@ await mkdir(releaseDir, { recursive: true });
 
 const zipName = `byok-text-fixer-web-store-${manifest.version}.zip`;
 const zipPath = join(releaseDir, zipName);
+await rm(zipPath, { force: true });
 execFileSync('zip', ['-r', '-q', zipPath, '.'], { cwd: dist, stdio: 'inherit' });
 
 const listing = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' }).trim().split('\n');
