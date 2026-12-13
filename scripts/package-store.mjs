@@ -11,7 +11,10 @@ execFileSync('npm', ['run', 'build'], { cwd: root, stdio: 'inherit' });
 
 const manifestPath = join(dist, 'manifest.json');
 const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-if (!manifest.version || manifest.version === '0.0.0') {
+const versionParts = typeof manifest.version === 'string' && /^\d+(\.\d+){0,3}$/.test(manifest.version)
+  ? manifest.version.split('.').map(Number)
+  : null;
+if (!versionParts || versionParts.every((n) => n === 0) || versionParts.some((n) => n > 65535)) {
   throw new Error(`Invalid Chrome Web Store version in dist/manifest.json: ${manifest.version}`);
 }
 if (manifest.manifest_version !== 3) {
