@@ -7,7 +7,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
 const releaseDir = join(root, 'release');
 
-execFileSync('npm', ['run', 'build'], { cwd: root, stdio: 'inherit' });
+execFileSync(process.execPath, [join(root, 'scripts/build.mjs')], { cwd: root, stdio: 'inherit' });
 
 const manifestPath = join(dist, 'manifest.json');
 const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
