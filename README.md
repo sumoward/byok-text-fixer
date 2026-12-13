@@ -7,7 +7,19 @@
 
 A Manifest V3 Chrome extension: press **Alt+Shift+F** in any text field to fix typos, spelling, grammar and punctuation **in place**, using **your own API key** (OpenAI, Anthropic, Gemini, any OpenAI-compatible endpoint) or a **local Ollama** model. No overlays, no underlines, nothing injected into pages until you press the hotkey.
 
+![BYOK Text Fixer fixing typos in place while preserving bold and link formatting](docs/images/demo.gif)
+
 Inspired by the Omarchy plugin [Tidy](https://omarchyarchive.com/plugins/io-github-dries-robuxio-tidy/).
+
+## Why BYOK Text Fixer?
+
+| | BYOK Text Fixer | Typical cloud grammar extensions |
+| --- | --- | --- |
+| **Pricing** | Free & open source (MIT) — pay only your own API usage or $0 with local Ollama | Monthly subscription |
+| **Page impact** | Zero DOM / content scripts injected until you press **Alt+Shift+F** | Always-on overlays, underlines, and DOM observers |
+| **Privacy** | Keys stay in `chrome.storage.local`; text goes only to your chosen provider | Keystrokes sent to third-party servers continuously |
+| **Rich text** | Word-level diff keeps bold, links, and mentions intact + native **Ctrl+Z** | Often strips formatting or breaks undo stack |
+| **Permissions** | Only `storage`, `activeTab`, `scripting` + optional host permission for your provider | Broad `<all_urls>` read/write access |
 
 ## Features
 
@@ -19,7 +31,14 @@ Inspired by the Omarchy plugin [Tidy](https://omarchyarchive.com/plugins/io-gith
 - **BYOK, local-first.** Keys are stored in `chrome.storage.local` and sent only to the provider you configure, from the extension's service worker (never to the page).
 - **Minimal permissions.** Install-time permissions are `storage`, `activeTab` and `scripting`. The content script is injected only when you press the hotkey (or click **Fix focused field** in the popup). Provider hosts are requested as optional host permissions when you click **Save**.
 
-## Install (unpacked)
+## Install
+
+### Option A — Download a release (no Node.js required)
+
+1. Download the latest `byok-text-fixer-v*.zip` from [GitHub Releases](https://github.com/sumoward/byok-text-fixer/releases) and unzip it.
+2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the unzipped folder.
+
+### Option B — Build from source
 
 ```bash
 npm ci
@@ -28,8 +47,17 @@ npm run build          # outputs dist/
 
 1. Open `chrome://extensions` and enable **Developer mode**.
 2. Click **Load unpacked** and choose the `dist/` folder.
-3. The options page opens: pick a provider, paste your API key (not needed for Ollama), set a model, and click **Save** (Chrome asks for access to the provider's host). **Test connection** runs a sample fix.
-4. Focus any text field and press **Alt+Shift+F**. Change shortcuts at `chrome://extensions/shortcuts`.
+
+### Setup
+
+1. The options page opens automatically: pick a provider, paste your API key (not needed for Ollama), set a model, and click **Save** (Chrome asks for access to the provider's host). **Test connection** runs a sample fix.
+2. Focus any text field and press **Alt+Shift+F**. Change shortcuts at `chrome://extensions/shortcuts`.
+
+## Screenshots
+
+| Options (local Ollama or any API provider) | Toolbar popup |
+| --- | --- |
+| <img src="docs/images/options.png" alt="BYOK Text Fixer options page" width="460" /> | <img src="docs/images/popup.png" alt="BYOK Text Fixer popup" width="260" /> |
 
 ### Providers
 
