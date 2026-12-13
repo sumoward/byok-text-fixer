@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "node e2e/run.mjs",
+    "package:store": "node scripts/package-store.mjs",
     "check": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
